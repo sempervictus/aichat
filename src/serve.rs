@@ -318,6 +318,7 @@ impl Server {
             top_p,
             functions,
             stream,
+            session_id: None,
         };
 
         if stream {

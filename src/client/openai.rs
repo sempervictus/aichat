@@ -230,6 +230,7 @@ pub fn openai_build_chat_completions_body(data: ChatCompletionsData, model: &Mod
         top_p,
         functions,
         stream,
+        ref session_id,
     } = data;
 
     let messages_len = messages.len();
@@ -308,6 +309,11 @@ pub fn openai_build_chat_completions_body(data: ChatCompletionsData, model: &Mod
         "model": &model.real_name(),
         "messages": messages,
     });
+
+    if data.session_id.is_some() {
+        let sid = data.session_id.as_deref().map(|s| s).unwrap();
+        body["session_id"] = Value::from(sid);
+    }
 
     if let Some(v) = model.max_tokens_param() {
         if model

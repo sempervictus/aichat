@@ -31,11 +31,14 @@ pub struct Input {
     rag_name: Option<String>,
     with_session: bool,
     with_agent: bool,
+    session_id: Option<String>,
 }
 
 impl Input {
     pub fn from_str(config: &GlobalConfig, text: &str, role: Option<Role>) -> Self {
         let (role, with_session, with_agent) = resolve_role(&config.read(), role);
+        let conf = config.read();
+        let session_id = conf.session.as_ref().and_then(|s| s.session_id());
         Self {
             config: config.clone(),
             text: text.to_string(),
@@ -51,6 +54,7 @@ impl Input {
             rag_name: None,
             with_session,
             with_agent,
+            session_id: session_id.map(|s| s.to_string())
         }
     }
 
@@ -103,6 +107,8 @@ impl Input {
             }
         }
         let (role, with_session, with_agent) = resolve_role(&config.read(), role);
+        let conf = config.read();
+        let session_id = conf.session.as_ref().and_then(|s| s.session_id());
         Ok(Self {
             config: config.clone(),
             text: texts.join("\n"),
@@ -118,6 +124,7 @@ impl Input {
             rag_name: None,
             with_session,
             with_agent,
+            session_id: session_id.map(|s| s.to_string())
         })
     }
 
@@ -230,6 +237,22 @@ impl Input {
         Ok(text)
     }
 
+    pub fn session<'a>(&self, session: &'a Option<Session>) -> Option<&'a Session> {
+        if self.with_session {
+            session.as_ref()
+        } else {
+            None
+        }
+    }
+
+    pub fn session_mut<'a>(&self, session: &'a mut Option<Session>) -> Option<&'a mut Session> {
+        if self.with_session {
+            session.as_mut()
+        } else {
+            None
+        }
+    }
+
     pub fn prepare_completion_data(
         &self,
         model: &Model,
@@ -240,13 +263,19 @@ impl Input {
         model.guard_max_input_tokens(&messages)?;
         let (temperature, top_p) = (self.role().temperature(), self.role().top_p());
         let functions = self.config.read().select_functions(self.role());
+        let session_id = match &self.session_id {
+            Some(sess_id) => Some(sess_id.clone()),
+            None => None
+        };
         Ok(ChatCompletionsData {
             messages,
             temperature,
             top_p,
             functions,
             stream,
+            session_id: session_id.map(|s| s.to_string()),
         })
+
     }
 
     pub fn build_messages(&self) -> Result<Vec<Message>> {
@@ -274,22 +303,6 @@ impl Input {
 
     pub fn role(&self) -> &Role {
         &self.role
-    }
-
-    pub fn session<'a>(&self, session: &'a Option<Session>) -> Option<&'a Session> {
-        if self.with_session {
-            session.as_ref()
-        } else {
-            None
-        }
-    }
-
-    pub fn session_mut<'a>(&self, session: &'a mut Option<Session>) -> Option<&'a mut Session> {
-        if self.with_session {
-            session.as_mut()
-        } else {
-            None
-        }
     }
 
     pub fn with_agent(&self) -> bool {

@@ -14,6 +14,8 @@ use std::fs::{read_to_string, write};
 use std::path::Path;
 use std::sync::LazyLock;
 
+use uuid::Uuid;
+
 static RE_AUTONAME_PREFIX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\d{8}T\d{6}-").unwrap());
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
@@ -44,6 +46,9 @@ pub struct Session {
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     data_urls: HashMap<String, String>,
 
+    #[serde(skip_serializing_if = "Option::is_none")]
+    session_id: Option<String>,
+
     #[serde(skip)]
     model: Model,
     #[serde(skip)]
@@ -70,6 +75,7 @@ impl Session {
         let mut session = Self {
             name: name.to_string(),
             save_session: config.save_session,
+            session_id: Some(Uuid::new_v4().to_string()),
             ..Default::default()
         };
         session.set_role(role);
@@ -147,6 +153,7 @@ impl Session {
         let mut data = json!({
             "path": self.path,
             "model": self.model().id(),
+            "session_id": self.session_id(),
         });
         if let Some(temperature) = self.temperature() {
             data["temperature"] = temperature.into();
@@ -181,6 +188,10 @@ impl Session {
         agent_info: &Option<(String, Vec<String>)>,
     ) -> Result<String> {
         let mut items = vec![];
+
+        if let Some(session_id) = &self.session_id {
+            items.push(("session_id", session_id.to_string()));
+        }
 
         if let Some(path) = &self.path {
             items.push(("path", path.to_string()));
@@ -554,6 +565,20 @@ impl Session {
             messages.push(Message::new(MessageRole::User, input.message_content()));
         }
         messages
+    }
+
+    pub fn session_id(&self) -> Option<&str> {
+        self.session_id.as_deref()
+    }
+
+    pub fn set_session_id(&mut self, session_id: String) {
+        self.session_id = Some(session_id);
+    }
+
+    pub fn ensure_session_id(&mut self) {
+        if self.session_id.is_none() {
+            self.set_session_id(Uuid::new_v4().to_string());
+        }
     }
 }
 

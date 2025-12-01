@@ -1122,6 +1122,9 @@ impl Config {
             }
         }
         self.session = session;
+        if let Some(session) = self.session.as_mut() {
+            session.ensure_session_id();
+        }
         self.init_agent_session_variables(new_session)?;
         Ok(())
     }

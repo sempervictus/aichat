@@ -163,6 +163,7 @@ pub fn claude_build_chat_completions_body(
         top_p,
         functions,
         stream,
+        session_id: _,
     } = data;
 
     let system_message = extract_system_message(&mut messages);
